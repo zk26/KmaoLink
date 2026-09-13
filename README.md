@@ -62,8 +62,10 @@ dotnet publish -c Release -r win-x64 --self-contained false
 
 | 系统 | 方式 | 说明 |
 |------|------|------|
-| Windows 10/11 | 原生 API | 功能完整 |
-| Windows 7/8 | bluetoothCL.exe | 需下载 [bluetoothCL](https://www.nirsoft.net/utils/bluetooth_command_line.html) 放在程序同目录 |
+| Windows 10 1809+ / 11 | 原生 WinRT Radio + DeviceInformation | 功能完整 |
+| 无法访问 Radio API 时 | PowerShell PnP / CfgMgr32 P/Invoke | 自动回退，开关与连接仍可用 |
+
+> 目标框架为 `net8.0-windows10.0.19041.0`，需要 Windows 10 1809 及以上。
 
 ## 配置
 
@@ -73,11 +75,22 @@ dotnet publish -c Release -r win-x64 --self-contained false
 {
   "WindowX": 1860,
   "WindowY": 1020,
+  "WindowWidth": 380,
+  "WindowHeight": 0,
   "AutoStart": true,
-  "StartMinimized": true,
-  "RefreshInterval": 5000
+  "StartToTray": false,
+  "RefreshInterval": 5000,
+  "LastDevice": "WH-1000XM5",
+  "AlwaysOnTop": true
 }
 ```
+
+| 字段 | 说明 |
+|------|------|
+| `WindowWidth` / `WindowHeight` | 记住的窗口尺寸；`WindowHeight` 只有手动拖过高度才会生效 |
+| `StartToTray` | 启动后只驻留托盘，不弹出窗口 |
+| `RefreshInterval` | 状态轮询间隔（毫秒），实际会被限制在 2000 ~ 60000 |
+| `LastDevice` | 最近操作过的设备，显示在「最近连接」栏 |
 
 ## 注意
 
@@ -91,15 +104,26 @@ dotnet publish -c Release -r win-x64 --self-contained false
 KmaoLink/
 ├── .github/workflows/build.yml   # CI/CD 自动编译发布
 ├── KmaoLink.csproj               # 项目配置
-├── Program.cs                    # 入口
-├── MainForm.cs                   # 主窗体
-├── BluetoothManager.cs           # 蓝牙管理核心
+├── Program.cs                    # 入口：单实例、DPI、全局异常处理
+├── MainForm.cs                   # 主窗体：布局、蓝牙交互、托盘
+├── BluetoothManager.cs           # 蓝牙核心（WinRT + CfgMgr32 + PowerShell 回退）
+├── Controls.cs                   # 自绘控件：圆角按钮、设备卡片、滚动面板
+├── SingleInstance.cs             # 单实例互斥 + 跨进程唤起已有窗口
+├── SettingsManager.cs            # 设置读写（加锁 + 原子落盘）
 ├── AutoStartManager.cs           # 开机自启
-├── SettingsManager.cs            # 设置管理
-├── Theme.cs                      # 主题样式
-├── logo.png                      # 应用图标
-└── logo.ico                      # exe 图标
+├── Logger.cs                     # 日志输出到 %AppData%/KmaoLink/
+├── Theme.cs                      # 主题样式与尺寸常量
+├── logo.png                      # README / 宣传用图
+└── logo.ico                      # exe 图标 + 内嵌托盘图标
 ```
+
+## 权限与日志
+
+程序默认以**普通权限**启动，不再每次弹 UAC；只有点击「连接 / 断开」这类需要管理员的操作时，
+才会询问是否以管理员身份重启。
+
+- `%AppData%/KmaoLink/debug.log` — 蓝牙操作与各回退方案的执行记录
+- `%AppData%/KmaoLink/crash.log` — 未捕获异常
 
 ## License
 

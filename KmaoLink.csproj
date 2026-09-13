@@ -4,13 +4,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
-    
+    <LangVersion>latest</LangVersion>
+
     <AssemblyName>KmaoLink</AssemblyName>
     <RootNamespace>KmaoLink</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>KmaoLink</Authors>
     <Description>轻量级蓝牙管理悬浮窗工具</Description>
-    
+
     <!-- 单文件发布 -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained>false</SelfContained>
@@ -18,16 +19,19 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <Nullable>enable</Nullable>
     <ApplicationIcon>logo.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+
+    <!-- 只保留英文附属资源，避免把全套本地化卫星程序集打进发布包 -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- 悬浮窗经常跨不同缩放比例的显示器拖动，必须启用 Per-Monitor DPI -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Management" Version="8.0.0" />
+    <!-- 内嵌 32x32 图标来源：用 logo.ico（约 136KB）代替 logo.png（约 1.4MB），
+         显著减小单文件 exe 体积；logo.png 仍保留在仓库中供 README 使用。 -->
+    <EmbeddedResource Include="logo.ico" />
   </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="logo.png" />
-  </ItemGroup>
-
-  
 
 </Project>

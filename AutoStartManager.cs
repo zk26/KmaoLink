@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Reflection;
 using Microsoft.Win32;
 
@@ -20,14 +21,13 @@ namespace KmaoLink
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(RegistryPath, false);
-                if (key != null)
-                {
-                    var value = key.GetValue(AppName);
-                    return value != null;
-                }
+                return key?.GetValue(AppName) != null;
             }
-            catch { }
-            return false;
+            catch (Exception ex)
+            {
+                Logger.Write($"读取开机自启状态失败: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>
@@ -37,42 +37,50 @@ namespace KmaoLink
         {
             try
             {
-                using var key = Registry.CurrentUser.OpenSubKey(RegistryPath, true);
+                using var key = Registry.CurrentUser.CreateSubKey(RegistryPath, true);
                 if (key == null) return false;
 
-                if (enable)
-                {
-                    string appPath = Assembly.GetExecutingAssembly().Location;
-                    
-                    // 如果是单文件发布，Location 可能为空
-                    if (string.IsNullOrEmpty(appPath))
-                    {
-                        appPath = Environment.ProcessPath ?? string.Empty;
-                    }
-
-                    if (!string.IsNullOrEmpty(appPath))
-                    {
-                        key.SetValue(AppName, $"\"{appPath}\"");
-                        return true;
-                    }
-                }
-                else
+                if (!enable)
                 {
                     key.DeleteValue(AppName, false);
                     return true;
                 }
+
+                string? appPath = ResolveExecutablePath();
+                if (string.IsNullOrEmpty(appPath)) return false;
+
+                key.SetValue(AppName, $"\"{appPath}\"");
+                return true;
             }
-            catch { }
-            return false;
+            catch (Exception ex)
+            {
+                Logger.Write($"设置开机自启失败: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>
-        /// 切换开机自启状态
+        /// 解析可执行文件路径。
+        /// Environment.ProcessPath 优先 —— 单文件发布时 Assembly.Location 可能为空。
+        /// </summary>
+        private static string ResolveExecutablePath()
+        {
+            if (!string.IsNullOrEmpty(Environment.ProcessPath) && File.Exists(Environment.ProcessPath))
+                return Environment.ProcessPath;
+
+            // 单文件发布下 Assembly.Location 恒为空，回退到应用基目录
+            string candidate = Path.Combine(AppContext.BaseDirectory,
+                Assembly.GetEntryAssembly()?.GetName().Name + ".exe");
+            return File.Exists(candidate) ? candidate : string.Empty;
+        }
+
+        /// <summary>
+        /// 切换开机自启状态，返回切换后的状态
         /// </summary>
         public static bool ToggleAutoStart()
         {
-            bool currentState = IsAutoStartEnabled();
-            return SetAutoStart(!currentState);
+            bool next = !IsAutoStartEnabled();
+            return SetAutoStart(next) ? next : IsAutoStartEnabled();
         }
     }
 }

@@ -3,24 +3,42 @@ using System.Windows.Forms;
 
 namespace KmaoLink
 {
-    static class Program
+    internal static class Program
     {
         [STAThread]
-        static void Main()
+        private static void Main()
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.SetHighDpiMode(HighDpiMode.SystemAware);
-            
-            // 检查是否已有实例运行
-            using var mutex = new System.Threading.Mutex(true, "KmaoLink_SingleInstance", out bool isNewInstance);
-            if (!isNewInstance)
+            // 已有实例在运行：唤起它的窗口后直接退出
+            if (!SingleInstance.TryAcquire())
             {
-                MessageBox.Show("程序已在运行中，请检查系统托盘。", "KmaoLink", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                SingleInstance.SignalExistingInstance();
                 return;
             }
 
-            Application.Run(new MainForm());
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            Application.ThreadException += (s, e) => Logger.Error("UI 线程未处理异常", e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                Logger.Error("非 UI 线程未处理异常", e.ExceptionObject as Exception);
+
+            try
+            {
+                // 监听其它实例发来的「显示窗口」广播
+                using var listener = SingleInstance.StartListening();
+                Application.Run(new MainForm());
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("启动失败", ex);
+                MessageBox.Show(
+                    $"启动失败：\n{ex.Message}\n\n日志目录：{Logger.DirectoryPath}",
+                    "KmaoLink 错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                SingleInstance.Release();
+            }
         }
     }
 }
